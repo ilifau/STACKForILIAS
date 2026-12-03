@@ -20,38 +20,51 @@
 // We cannot have moodle internal in this script.
 // @codingStandardsIgnoreStart
 
-$scriptname = urldecode($_GET['name']);
+// fau: resolve the requested name including subdirectories (e.g. "ascii/..."),
+// keep it inside this directory and deliver only .js and .css files.
+$scriptname = urldecode((string) ($_GET['name'] ?? ''));
 
-$full_path = realpath(__DIR__ . "/" . basename($scriptname));
+$base_path = realpath(__DIR__);
+$full_path = false;
 
-if (empty($full_path) || !str_starts_with($full_path, realpath(__DIR__))) {
-    die("You are not allowed to access this script.");
+if ($scriptname !== '' && !str_contains($scriptname, "\0")) {
+    $full_path = realpath($base_path . DIRECTORY_SEPARATOR . $scriptname);
 }
 
-if (file_exists($scriptname)) {
-    if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-        header('HTTP/1.0 204 OK');
-        header('Access-Control-Allow-Origin: *');
-        header('Access-Control-Allow-Methods: GET');
-        header('Access-Control-Allow-Headers: *');
-        header('Access-Control-Max-Age: 86400');
-        header('Connection: keep-alive');
-    } else if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-        header('HTTP/1.0 200 OK');
-        if (strrpos($scriptname, '.js') === strlen($scriptname) - 3) {
-            header('Content-Type: text/javascript;charset=UTF-8');
-        } else if (strrpos($scriptname, '.css') === strlen($scriptname) - 4) {
-            header('Content-Type: text/css;charset=UTF-8');
-        }
-        header('Cache-Control: public, max-age=31104000, immutable');
-        header('Access-Control-Allow-Origin: *');
-        header('Access-Control-Allow-Headers: *');
-        echo(file_get_contents($scriptname));
-    }
-} else {
-    // Give the same error to stop people from trying to figure out
+$content_types = [
+    'js' => 'text/javascript;charset=UTF-8',
+    'css' => 'text/css;charset=UTF-8',
+];
+
+$extension = $full_path === false ? '' : pathinfo($full_path, PATHINFO_EXTENSION);
+
+if ($full_path === false
+    || !str_starts_with($full_path, $base_path . DIRECTORY_SEPARATOR)
+    || !is_file($full_path)
+    || !isset($content_types[$extension])) {
+    // Give the same error in all cases to stop people from trying to figure out
     // whether a given file exists, even when placed in a bad place.
+    header('HTTP/1.0 404 Not Found');
+    header('Content-Type: text/plain;charset=UTF-8');
+    header('Access-Control-Allow-Origin: *');
     die("No such script here.");
 }
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    header('HTTP/1.0 204 OK');
+    header('Access-Control-Allow-Origin: *');
+    header('Access-Control-Allow-Methods: GET');
+    header('Access-Control-Allow-Headers: *');
+    header('Access-Control-Max-Age: 86400');
+    header('Connection: keep-alive');
+} else if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    header('HTTP/1.0 200 OK');
+    header('Content-Type: ' . $content_types[$extension]);
+    header('Cache-Control: public, max-age=31104000, immutable');
+    header('Access-Control-Allow-Origin: *');
+    header('Access-Control-Allow-Headers: *');
+    echo(file_get_contents($full_path));
+}
+// fau.
 
 // @codingStandardsIgnoreEnd
