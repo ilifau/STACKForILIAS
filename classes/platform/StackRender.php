@@ -535,6 +535,11 @@ class StackRender
      * @return string
      */
     public static function getCorsLink(string $filename): string {
-        return '/Customizing/global/plugins/Modules/TestQuestionPool/Questions/assStackQuestion/classes/utils/corsscripts/cors.php?name=' . urlencode($filename);
+        // fau: absolute URL including the installation path, a root-relative
+        // "/Customizing/..." breaks when ILIAS is not installed in the web root.
+        return rtrim(ilUtil::_getHttpPath(), '/')
+            . '/Customizing/global/plugins/Modules/TestQuestionPool/Questions/assStackQuestion/classes/utils/corsscripts/cors.php?name='
+            . urlencode($filename);
+        // fau.
     }
 }
